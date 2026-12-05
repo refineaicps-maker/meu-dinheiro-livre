@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meu Dinheiro Livre — Controle Simples de Orçamento e Parcelas</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #F4F7FB; color: #1A202C; }
+    .nav-btn.active { background-color: #1B365D; color: #FFFFFF; box-shadow: 0 2px 6px rgba(27, 54, 93, 0.25); }
+    .nav-btn:not(.active) { background-color: #FFFFFF; color: #334155; }
+    .nav-btn:not(.active):hover { background-color: #EDF2F7; }
+    input[type="range"] { accent-color: #1E7E48; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Cabeçalho -->
+  <header class="bg-[#1B365D] text-white shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">Meu Dinheiro Livre</h1>
+        <p class="text-xs text-slate-300">Descubra quanto sobra de verdade antes de parcelar</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="refMonth" class="text-xs text-slate-200 font-medium">Mês:</label>
+        <input id="refMonth" type="month" class="bg-white/10 border border-white/20 text-white text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+        <button id="btnHelp" type="button" class="text-xs bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg transition font-semibold">
+          ? Ajuda
+        </button>
+        <button id="btnBackup" type="button" class="text-xs bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg transition">
+          Backup
+        </button>
+        <button id="btnClearMode" type="button" class="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg transition">
+          Começar do zero
+        </button>
+        <button id="btnResetDemo" type="button" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">
+          Ver exemplos
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navegação Principal -->
+  <nav class="max-w-5xl w-full mx-auto px-4 pt-4">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <button type="button" data-tab="painel" class="nav-btn active py-2.5 px-3 rounded-xl text-sm font-semibold transition border border-slate-200">
+        1. Visão Geral
+      </button>
+      <button type="button" data-tab="simulador" class="nav-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition border border-slate-200">
+        2. Posso Comprar?
+      </button>
+      <button type="button" data-tab="parcelamentos" class="nav-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition border border-slate-200">
+        3. Parcelamentos
+      </button>
+      <button type="button" data-tab="lancamentos" class="nav-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition border border-slate-200">
+        4. Entradas e Gastos
+      </button>
+    </div>
+  </nav>
+
+  <!-- Conteúdo -->
+  <main class="max-w-5xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+    <!-- ABA 1: VISÃO GERAL -->
+    <section id="tab-painel" class="space-y-5">
+      <!-- Hero Card -->
+      <div id="heroCard" class="rounded-2xl p-6 border-2 transition-colors bg-emerald-50 border-emerald-600">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <span id="heroBadge" class="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-600 text-white mb-2">
+              Orçamento Positivo
+            </span>
+            <p class="text-sm font-medium text-slate-600">Dinheiro livre estimado em <span id="heroMonthLabel" class="font-semibold text-slate-800"></span></p>
+            <div id="heroValue" class="text-4xl sm:text-5xl font-extrabold text-[#1E7E48] mt-1">R$ 0,00</div>
+            <p class="text-xs text-slate-500 mt-2">
+              Estimativa: o que entra &minus; gastos do mês &minus; parcelas do mês &minus; meta de economia.
+              Não é o saldo do banco nem o limite do cartão.
+            </p>
+          </div>
+          <div class="bg-white/90 rounded-xl p-4 border border-slate-200 sm:min-w-[230px]">
+            <label for="savingsGoal" class="block text-xs font-semibold text-slate-700 mb-1">Meta de economia mensal (R$)</label>
+            <input id="savingsGoal" type="number" min="0" step="10" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base font-bold text-[#1B365D] focus:outline-none focus:ring-2 focus:ring-[#1B365D]">
+            <p class="text-[11px] text-slate-500 mt-1">Valor que você quer guardar todo mês.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Cards Resumo -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Quanto entra</p>
+          <p id="kpiRenda" class="text-xl font-bold text-[#1B365D] mt-1">R$ 0,00</p>
+          <p class="text-xs text-slate-400 mt-1">Receitas do mês</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Gastos do mês</p>
+          <p id="kpiDespesas" class="text-xl font-bold text-slate-800 mt-1">R$ 0,00</p>
+          <p class="text-xs text-slate-400 mt-1">À vista, Pix e contas</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Parcelas do mês</p>
+          <p id="kpiParcelas" class="text-xl font-bold text-slate-800 mt-1">R$ 0,00</p>
+          <p id="kpiParcelasPct" class="text-xs font-medium text-slate-500 mt-1">0% da renda</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Meta de economia</p>
+          <p id="kpiMeta" class="text-xl font-bold text-[#1E7E48] mt-1">R$ 0,00</p>
+          <p class="text-xs text-slate-400 mt-1">Reserva planejada</p>
+        </div>
+      </div>
+
+      <!-- Gráfico 12 meses + Onde foi seu dinheiro -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-[#1B365D]">Parcelas previstas nos próximos 12 meses</h2>
+              <p class="text-xs text-slate-500">Mostra apenas as parcelas que ainda estão em aberto em cada mês</p>
+            </div>
+            <span id="total12mBadge" class="text-xs font-semibold bg-slate-100 text-slate-700 px-3 py-1 rounded-full"></span>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chart12m"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col">
+          <h2 class="text-base font-bold text-[#1B365D]">Para onde foi o dinheiro</h2>
+          <p class="text-xs text-slate-500 mb-4">Gastos à vista por categoria no mês</p>
+          <div id="catBreakdown" class="space-y-3 flex-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: SIMULADOR "POSSO COMPRAR?" -->
+    <section id="tab-simulador" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-5">
+        <div>
+          <h2 class="text-lg font-bold text-[#1B365D]">Se eu fizer essa compra agora, quanto continua livre?</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Arraste ou digite o valor e a quantidade de parcelas para testar antes de passar o cartão.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <div>
+              <label for="simValor" class="block text-xs font-semibold text-slate-700 mb-1">Valor da nova compra (R$)</label>
+              <input id="simValor" type="number" min="0" step="10" value="600" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-lg font-bold text-[#1B365D] bg-white focus:outline-none focus:ring-2 focus:ring-[#1B365D]">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="simParcelas" class="text-xs font-semibold text-slate-700">Em quantas vezes?</label>
+                <span id="simParcelasLabel" class="text-sm font-bold text-[#1E7E48]">6x</span>
+              </div>
+              <input id="simParcelas" type="range" min="1" max="24" value="6" class="w-full cursor-pointer">
+              <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                <span>1x</span><span>6x</span><span>12x</span><span>18x</span><span>24x</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="simResultBox" class="rounded-xl p-5 border-2 bg-emerald-50 border-emerald-600 flex flex-col justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Resultado estimado</p>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-sm text-slate-600">Nova parcela:</span>
+                <span id="simNovaParcela" class="text-xl font-bold text-[#1B365D]">R$ 100,00/mês</span>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-200/80">
+                <p class="text-xs text-slate-600">Dinheiro livre após a compra:</p>
+                <p id="simLivreDepois" class="text-3xl font-extrabold text-[#1E7E48] mt-0.5">R$ 0,00</p>
+              </div>
+            </div>
+            <p id="simStatusMsg" class="text-xs font-medium text-slate-700 mt-3"></p>
+          </div>
+        </div>
+
+        <div class="relative h-60 pt-2">
+          <canvas id="chartSim"></canvas>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-900">
+          <strong>Aviso importante:</strong> Esta simulação é uma estimativa baseada no seu orçamento mensal.
+          Ela não substitui a verificação das condições reais do cartão (juros, tarifas, IOF e data de fechamento da fatura).
+          Um resultado positivo não significa automaticamente que a compra é financeiramente segura.
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: PARCELAMENTOS -->
+    <section id="tab-parcelamentos" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-[#1B365D]">Minhas Compras Parceladas</h2>
+            <p class="text-xs text-slate-500">Cadastre aqui uma única vez. Não lance essas parcelas de novo em Entradas e Gastos.</p>
+          </div>
+          <button id="btnToggleAddParc" type="button" class="bg-[#1B365D] hover:bg-[#2C5282] text-white text-sm font-semibold px-4 py-2 rounded-xl transition">
+            + Nova compra parcelada
+          </button>
+        </div>
+
+        <!-- Formulário expansível -->
+        <form id="formParc" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div class="lg:col-span-2">
+            <label for="pNome" class="block text-xs font-semibold text-slate-700 mb-1">O que comprou?</label>
+            <input id="pNome" type="text" required placeholder="Ex: Celular" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          </div>
+          <div>
+            <label for="pCartao" class="block text-xs font-semibold text-slate-700 mb-1">Cartão (opcional)</label>
+            <input id="pCartao" type="text" placeholder="Ex: Nubank" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          </div>
+          <div>
+            <label for="pTotal" class="block text-xs font-semibold text-slate-700 mb-1">Valor total (R$)</label>
+            <input id="pTotal" type="number" min="1" step="0.01" required placeholder="1200" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          </div>
+          <div>
+            <label for="pData" class="block text-xs font-semibold text-slate-700 mb-1">1º vencimento</label>
+            <input id="pData" type="date" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="pQtd" class="block text-xs font-semibold text-slate-700 mb-1">Parcelas</label>
+              <input id="pQtd" type="number" min="1" max="120" required placeholder="12" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white">
+            </div>
+            <div>
+              <label for="pPagas" class="block text-xs font-semibold text-slate-700 mb-1">Já pagas</label>
+              <input id="pPagas" type="number" min="0" max="120" value="0" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white">
+            </div>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+            <span id="pPreview" class="text-xs font-medium text-[#1B365D]"></span>
+            <div class="flex justify-end gap-2">
+              <button id="btnCancelParc" type="button" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-lg">Cancelar</button>
+              <button type="submit" class="px-4 py-2 text-xs font-semibold bg-[#1E7E48] hover:bg-emerald-700 text-white rounded-lg">Salvar parcelamento</button>
+            </div>
+          </div>
+        </form>
+
+        <div id="parcList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ABA 4: ENTRADAS E GASTOS -->
+    <section id="tab-lancamentos" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-[#1B365D]">Entradas e Gastos do Dia a Dia</h2>
+            <p class="text-xs text-slate-500">Registre salário, renda extra, aluguel, mercado e contas à vista do mês.</p>
+          </div>
+          <button id="btnToggleAddLanc" type="button" class="bg-[#1B365D] hover:bg-[#2C5282] text-white text-sm font-semibold px-4 py-2 rounded-xl transition">
+            + Novo lançamento
+          </button>
+        </div>
+
+        <form id="formLanc" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label for="lData" class="block text-xs font-semibold text-slate-700 mb-1">Data</label>
+            <input id="lData" type="date" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          </div>
+          <div>
+            <label for="lDesc" class="block text-xs font-semibold text-slate-700 mb-1">Descrição</label>
+            <input id="lDesc" type="text" required placeholder="Ex: Salário ou Mercado" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          </div>
+          <div>
+            <label for="lCat" class="block text-xs font-semibold text-slate-700 mb-1">Categoria</label>
+            <select id="lCat" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+              <option>Salário</option>
+              <option>Alimentação</option>
+              <option>Moradia</option>
+              <option>Contas fixas</option>
+              <option>Transporte</option>
+              <option>Saúde</option>
+              <option>Lazer</option>
+              <option>Outros</option>
+            </select>
+          </div>
+          <div>
+            <label for="lTipo" class="block text-xs font-semibold text-slate-700 mb-1">Tipo</label>
+            <select id="lTipo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="Despesa">Despesa (sai)</option>
+              <option value="Receita">Receita (entra)</option>
+            </select>
+          </div>
+          <div>
+            <label for="lValor" class="block text-xs font-semibold text-slate-700 mb-1">Valor (R$)</label>
+            <input id="lValor" type="number" min="0.01" step="0.01" required placeholder="150,00" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          </div>
+          <div class="sm:col-span-2 lg:col-span-5 flex justify-end gap-2 pt-1">
+            <button id="btnCancelLanc" type="button" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-lg">Cancelar</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-[#1E7E48] hover:bg-emerald-700 text-white rounded-lg">Adicionar</button>
+          </div>
+        </form>
+
+        <div id="lancList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Começar do zero -->
+  <div id="confirmModal" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-[#1B365D]">Começar do zero?</h3>
+      <p class="text-sm text-slate-600">Isso apaga os dados de exemplo para você preencher apenas as suas contas reais.</p>
+      <div class="flex justify-end gap-2">
+        <button id="modalCancel" type="button" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+        <button id="modalConfirm" type="button" class="px-4 py-2 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg">Limpar tudo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Ajuda -->
+  <div id="helpModal" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-[#1B365D]">Como usar em 4 passos</h3>
+        <button id="helpClose" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1">Fechar</button>
+      </div>
+      <ol class="text-xs text-slate-600 space-y-2 list-decimal pl-4">
+        <li><strong>Entradas e Gastos:</strong> Cadastre seu salário e gastos à vista (aluguel, mercado, Pix).</li>
+        <li><strong>Parcelamentos:</strong> Cadastre compras no cartão só aqui (nunca repita em Entradas e Gastos). Todo mês, clique em <em>+1 paga</em>.</li>
+        <li><strong>Visão Geral:</strong> Defina sua meta de economia e veja quanto realmente sobra livre e como ficam os próximos 12 meses.</li>
+        <li><strong>Posso Comprar?:</strong> Antes de parcelar algo novo, simule o valor e veja se o dinheiro livre continua positivo.</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- Modal Backup -->
+  <div id="backupModal" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-[#1B365D]">Backup dos seus dados</h3>
+        <button id="backupClose" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1">Fechar</button>
+      </div>
+      <p class="text-xs text-slate-600">Seus dados ficam salvos neste navegador. Baixe uma cópia para guardar ou abrir em outro aparelho.</p>
+      <div class="flex flex-col gap-2">
+        <button id="btnExportJson" type="button" class="w-full py-2.5 px-4 bg-[#1B365D] hover:bg-[#2C5282] text-white text-xs font-semibold rounded-xl">
+          Baixar cópia (JSON)
+        </button>
+        <label class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl text-center cursor-pointer">
+          Restaurar cópia (JSON)
+          <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-4 right-4 bg-[#1B365D] text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg z-50"></div>
+
+  <script>
+    const STORAGE_KEY = 'meu_dinheiro_livre_v1_state';
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function getDemoState() {
+      return {
+        refMonth: '2026-12',
+        savingsGoal: 200,
+        lancamentos: [
+          { id: 'l1', data: '2026-12-05', desc: 'Salário Mensal', cat: 'Salário', tipo: 'Receita', valor: 2800 },
+          { id: 'l2', data: '2026-12-12', desc: 'Renda Extra', cat: 'Outros', tipo: 'Receita', valor: 400 },
+          { id: 'l3', data: '2026-12-06', desc: 'Aluguel + Condomínio', cat: 'Moradia', tipo: 'Despesa', valor: 950 },
+          { id: 'l4', data: '2026-12-08', desc: 'Supermercado', cat: 'Alimentação', tipo: 'Despesa', valor: 480 },
+          { id: 'l5', data: '2026-12-10', desc: 'Internet e Energia', cat: 'Contas fixas', tipo: 'Despesa', valor: 220 },
+          { id: 'l6', data: '2026-12-14', desc: 'Transporte', cat: 'Transporte', tipo: 'Despesa', valor: 150 }
+        ],
+        parcelamentos: [
+          { id: 'p1', nome: 'Celular', cartao: 'Nubank', total: 1200, data1: '2026-09-10', qtd: 12, pagas: 3 },
+          { id: 'p2', nome: 'Notebook Trabalho', cartao: 'Itaú', total: 2400, data1: '2026-11-15', qtd: 8, pagas: 1 },
+          { id: 'p3', nome: 'Tênis Corrida', cartao: 'Nubank', total: 450, data1: '2026-12-20', qtd: 3, pagas: 0 },
+          { id: 'p4', nome: 'Curso Online', cartao: 'Inter', total: 500, data1: '2026-07-05', qtd: 5, pagas: 5 }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return getDemoState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    let state = loadState();
+    let chart12mInstance = null;
+    let chartSimInstance = null;
+
+    function fmtBRL(val) {
+      return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function addMonthsYM(ym, offset) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, (m - 1) + offset, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function fmtYM(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      return `${meses[m - 1]}/${y}`;
+    }
+
+    function parcelasNoMes(ym) {
+      let soma = 0;
+      for (const p of state.parcelamentos) {
+        const rest = Math.max(0, p.qtd - p.pagas);
+        if (rest === 0) continue;
+        const startYM = p.data1.slice(0, 7);
+        const firstUnpaidYM = addMonthsYM(startYM, p.pagas);
+        const endYM = addMonthsYM(startYM, p.qtd - 1);
+        if (ym >= firstUnpaidYM && ym <= endYM) {
+          soma += p.total / p.qtd;
+        }
+      }
+      return soma;
+    }
+
+    function calcResumoMes(ym) {
+      let renda = 0;
+      let despesas = 0;
+      const cats = {};
+      for (const l of state.lancamentos) {
+        if (l.data.slice(0, 7) !== ym) continue;
+        if (l.tipo === 'Receita') {
+          renda += l.valor;
+        } else {
+          despesas += l.valor;
+          cats[l.cat] = (cats[l.cat] || 0) + l.valor;
+        }
+      }
+      const parcelas = parcelasNoMes(ym);
+      const meta = Number(state.savingsGoal) || 0;
+      const livre = renda - despesas - parcelas - meta;
+      return { renda, despesas, parcelas, meta, livre, cats };
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function renderPainel() {
+      const ym = state.refMonth;
+      const res = calcResumoMes(ym);
+
+      document.getElementById('heroMonthLabel').textContent = fmtYM(ym);
+      document.getElementById('heroValue').textContent = fmtBRL(res.livre);
+      document.getElementById('kpiRenda').textContent = fmtBRL(res.renda);
+      document.getElementById('kpiDespesas').textContent = fmtBRL(res.despesas);
+      document.getElementById('kpiParcelas').textContent = fmtBRL(res.parcelas);
+      document.getElementById('kpiMeta').textContent = fmtBRL(res.meta);
+
+      const pct = res.renda > 0 ? (res.parcelas / res.renda) * 100 : 0;
+      const pctEl = document.getElementById('kpiParcelasPct');
+      if (res.renda <= 0) {
+        pctEl.textContent = 'Sem renda no mês';
+        pctEl.className = 'text-xs font-medium text-slate-400 mt-1';
+      } else if (pct > 35) {
+        pctEl.textContent = `${pct.toFixed(1)}% da renda (Alerta)`;
+        pctEl.className = 'text-xs font-semibold text-red-600 mt-1';
+      } else if (pct > 20) {
+        pctEl.textContent = `${pct.toFixed(1)}% da renda (Atenção)`;
+        pctEl.className = 'text-xs font-semibold text-amber-600 mt-1';
+      } else {
+        pctEl.textContent = `${pct.toFixed(1)}% da renda (Saudável)`;
+        pctEl.className = 'text-xs font-semibold text-[#1E7E48] mt-1';
+      }
+
+      const heroCard = document.getElementById('heroCard');
+      const heroBadge = document.getElementById('heroBadge');
+      const heroVal = document.getElementById('heroValue');
+      if (res.livre < 0) {
+        heroCard.className = 'rounded-2xl p-6 border-2 transition-colors bg-red-50 border-red-600';
+        heroBadge.className = 'inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-red-600 text-white mb-2';
+        heroBadge.textContent = 'Atenção: Orçamento Negativo';
+        heroVal.className = 'text-4xl sm:text-5xl font-extrabold text-red-700 mt-1';
+      } else if (res.livre === 0) {
+        heroCard.className = 'rounded-2xl p-6 border-2 transition-colors bg-amber-50 border-amber-500';
+        heroBadge.className = 'inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-600 text-white mb-2';
+        heroBadge.textContent = 'No Limite (R$ 0,00 livre)';
+        heroVal.className = 'text-4xl sm:text-5xl font-extrabold text-amber-700 mt-1';
+      } else {
+        heroCard.className = 'rounded-2xl p-6 border-2 transition-colors bg-emerald-50 border-emerald-600';
+        heroBadge.className = 'inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-600 text-white mb-2';
+        heroBadge.textContent = 'Orçamento Positivo';
+        heroVal.className = 'text-4xl sm:text-5xl font-extrabold text-[#1E7E48] mt-1';
+      }
+
+      // Breakdown por categoria
+      const catEl = document.getElementById('catBreakdown');
+      const entries = Object.entries(res.cats).sort((a, b) => b[1] - a[1]);
+      if (entries.length === 0) {
+        catEl.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">Nenhum gasto registrado neste mês.</p>';
+      } else {
+        catEl.innerHTML = entries.map(([cat, val]) => {
+          const share = res.despesas > 0 ? Math.round((val / res.despesas) * 100) : 0;
+          return `
+            <div>
+              <div class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                <span>${escapeHtml(cat)}</span>
+                <span><strong>${fmtBRL(val)}</strong> (${share}%)</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2">
+                <div class="bg-[#2C5282] h-2 rounded-full" style="width: ${share}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Gráfico 12 meses
+      const labels = [];
+      const dataVals = [];
+      let total12 = 0;
+      for (let i = 0; i < 12; i++) {
+        const m = addMonthsYM(ym, i);
+        const v = parcelasNoMes(m);
+        labels.push(fmtYM(m));
+        dataVals.push(Number(v.toFixed(2)));
+        total12 += v;
+      }
+      document.getElementById('total12mBadge').textContent = `Total 12 meses: ${fmtBRL(total12)}`;
+
+      const ctx = document.getElementById('chart12m').getContext('2d');
+      if (chart12mInstance) chart12mInstance.destroy();
+      chart12mInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Parcelas (R$)',
+            data: dataVals,
+            backgroundColor: '#2C5282',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { callback: v => 'R$ ' + v } }
+          }
+        }
+      });
+    }
+
+    function renderSimulador() {
+      const res = calcResumoMes(state.refMonth);
+      const val = Math.max(0, Number(document.getElementById('simValor').value) || 0);
+      const qtd = Math.max(1, Number(document.getElementById('simParcelas').value) || 1);
+      document.getElementById('simParcelasLabel').textContent = `${qtd}x`;
+
+      const novaParc = val / qtd;
+      const livreDepois = res.livre - novaParc;
+
+      document.getElementById('simNovaParcela').textContent = `${fmtBRL(novaParc)}/mês`;
+      document.getElementById('simLivreDepois').textContent = fmtBRL(livreDepois);
+
+      const box = document.getElementById('simResultBox');
+      const valEl = document.getElementById('simLivreDepois');
+      const msgEl = document.getElementById('simStatusMsg');
+
+      if (livreDepois < 0) {
+        box.className = 'rounded-xl p-5 border-2 bg-red-50 border-red-600 flex flex-col justify-between';
+        valEl.className = 'text-3xl font-extrabold text-red-700 mt-0.5';
+        msgEl.textContent = 'Atenção: essa compra deixaria seu orçamento mensal negativo.';
+      } else if (livreDepois === 0) {
+        box.className = 'rounded-xl p-5 border-2 bg-amber-50 border-amber-500 flex flex-col justify-between';
+        valEl.className = 'text-3xl font-extrabold text-amber-700 mt-0.5';
+        msgEl.textContent = 'No limite: a parcela consome 100% do seu dinheiro livre estimado.';
+      } else {
+        box.className = 'rounded-xl p-5 border-2 bg-emerald-50 border-emerald-600 flex flex-col justify-between';
+        valEl.className = 'text-3xl font-extrabold text-[#1E7E48] mt-0.5';
+        msgEl.textContent = 'Orçamento continua positivo. Avalie juros e data de fechamento antes de decidir.';
+      }
+
+      const labels = [];
+      const atuais = [];
+      const novas = [];
+      for (let i = 0; i < 6; i++) {
+        const m = addMonthsYM(state.refMonth, i);
+        labels.push(fmtYM(m));
+        atuais.push(Number(parcelasNoMes(m).toFixed(2)));
+        novas.push(i < qtd ? Number(novaParc.toFixed(2)) : 0);
+      }
+
+      const ctx = document.getElementById('chartSim').getContext('2d');
+      if (chartSimInstance) chartSimInstance.destroy();
+      chartSimInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Parcelas atuais', data: atuais, backgroundColor: '#2C5282', borderRadius: 4 },
+            { label: 'Nova compra', data: novas, backgroundColor: '#1E7E48', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, ticks: { callback: v => 'R$ ' + v } }
+          }
+        }
+      });
+    }
+
+    function renderParcelamentos() {
+      const container = document.getElementById('parcList');
+      if (state.parcelamentos.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-400 text-center py-6">Nenhuma compra parcelada cadastrada ainda.</p>';
+        return;
+      }
+      container.innerHTML = state.parcelamentos.map(p => {
+        const rest = Math.max(0, p.qtd - p.pagas);
+        const parcela = p.total / p.qtd;
+        const falta = parcela * rest;
+        const pct = Math.min(100, Math.round((p.pagas / p.qtd) * 100));
+        const termYM = addMonthsYM(p.data1.slice(0, 7), p.qtd - 1);
+        const encerrado = rest === 0;
+        const cardBadge = p.cartao ? `<span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">${escapeHtml(p.cartao)}</span>` : '';
+        return `
+          <div class="border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${encerrado ? 'bg-slate-50 opacity-75' : 'bg-white'}">
+            <div class="space-y-1 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-bold text-slate-800 text-sm">${escapeHtml(p.nome)}</h3>
+                ${cardBadge}
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${encerrado ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-800'}">
+                  ${encerrado ? 'Encerrado' : 'Ativo'}
+                </span>
+              </div>
+              <p class="text-xs text-slate-500">
+                ${p.qtd}x de <strong>${fmtBRL(parcela)}</strong> &bull; Pagas: ${p.pagas}/${p.qtd} &bull; Falta pagar: <strong>${fmtBRL(falta)}</strong> &bull; Termina em ${fmtYM(termYM)}
+              </p>
+              <div class="w-full bg-slate-200 rounded-full h-2 mt-1.5">
+                <div class="bg-[#1E7E48] h-2 rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${!encerrado ? `<button type="button" data-pay="${escapeHtml(p.id)}" class="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-[#1E7E48] border border-emerald-200 px-3 py-1.5 rounded-lg">+1 paga</button>` : ''}
+              <button type="button" data-del-parc="${escapeHtml(p.id)}" class="text-xs font-semibold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg">Excluir</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-pay]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.parcelamentos.find(x => x.id === btn.dataset.pay);
+          if (item && item.pagas < item.qtd) {
+            item.pagas += 1;
+            saveState();
+            renderAll();
+            showToast('Parcela atualizada!');
+          }
+        });
+      });
+
+      container.querySelectorAll('[data-del-parc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.parcelamentos = state.parcelamentos.filter(x => x.id !== btn.dataset.delParc);
+          saveState();
+          renderAll();
+          showToast('Parcelamento removido.');
+        });
+      });
+    }
+
+    function renderLancamentos() {
+      const container = document.getElementById('lancList');
+      const doMes = state.lancamentos.filter(l => l.data.slice(0, 7) === state.refMonth);
+      if (doMes.length === 0) {
+        container.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">Nenhum lançamento em ${fmtYM(state.refMonth)}.</p>`;
+        return;
+      }
+      container.innerHTML = doMes.map(l => {
+        const isRec = l.tipo === 'Receita';
+        return `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold text-slate-800">${escapeHtml(l.desc)}</p>
+              <p class="text-xs text-slate-500">${escapeHtml(l.data.split('-').reverse().join('/'))} &bull; ${escapeHtml(l.cat)}</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-bold ${isRec ? 'text-[#1E7E48]' : 'text-red-600'}">
+                ${isRec ? '+' : '-'} ${fmtBRL(l.valor)}
+              </span>
+              <button type="button" data-del-lanc="${escapeHtml(l.id)}" class="text-xs text-slate-400 hover:text-red-600 px-2 py-1">Excluir</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-del-lanc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lancamentos = state.lancamentos.filter(x => x.id !== btn.dataset.delLanc);
+          saveState();
+          renderAll();
+          showToast('Lançamento removido.');
+        });
+      });
+    }
+
+    function updateParcPreview() {
+      const tot = Number(document.getElementById('pTotal').value) || 0;
+      const qtd = Number(document.getElementById('pQtd').value) || 0;
+      const el = document.getElementById('pPreview');
+      if (tot > 0 && qtd >= 1) {
+        el.textContent = `Fica em ${qtd}x de ${fmtBRL(tot / qtd)}`;
+      } else {
+        el.textContent = '';
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('refMonth').value = state.refMonth;
+      document.getElementById('savingsGoal').value = state.savingsGoal;
+      renderPainel();
+      renderSimulador();
+      renderParcelamentos();
+      renderLancamentos();
+    }
+
+    // Tabs
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-tab]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        ['painel', 'simulador', 'parcelamentos', 'lancamentos'].forEach(id => {
+          document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== target);
+        });
+        if (target === 'painel') renderPainel();
+        if (target === 'simulador') renderSimulador();
+      });
+    });
+
+    // Inputs globais
+    document.getElementById('refMonth').addEventListener('change', e => {
+      if (e.target.value) {
+        state.refMonth = e.target.value;
+        saveState();
+        renderAll();
+      }
+    });
+
+    document.getElementById('savingsGoal').addEventListener('input', e => {
+      state.savingsGoal = Math.max(0, Number(e.target.value) || 0);
+      saveState();
+      renderPainel();
+      renderSimulador();
+    });
+
+    document.getElementById('simValor').addEventListener('input', renderSimulador);
+    document.getElementById('simParcelas').addEventListener('input', renderSimulador);
+    document.getElementById('pTotal').addEventListener('input', updateParcPreview);
+    document.getElementById('pQtd').addEventListener('input', updateParcPreview);
+
+    // Forms Parcelamentos e Lançamentos
+    document.getElementById('btnToggleAddParc').addEventListener('click', () => {
+      const form = document.getElementById('formParc');
+      form.classList.toggle('hidden');
+      if (!form.classList.contains('hidden') && !document.getElementById('pData').value) {
+        document.getElementById('pData').value = state.refMonth + '-10';
+      }
+    });
+    document.getElementById('btnCancelParc').addEventListener('click', () => {
+      document.getElementById('formParc').classList.add('hidden');
+    });
+    document.getElementById('formParc').addEventListener('submit', e => {
+      e.preventDefault();
+      const qtd = Number(document.getElementById('pQtd').value);
+      const pagas = Number(document.getElementById('pPagas').value);
+      if (pagas > qtd) {
+        showToast('Parcelas pagas não pode ser maior que o total.');
+        return;
+      }
+      state.parcelamentos.unshift({
+        id: 'p' + Date.now(),
+        nome: document.getElementById('pNome').value.trim(),
+        cartao: document.getElementById('pCartao').value.trim(),
+        total: Number(document.getElementById('pTotal').value),
+        data1: document.getElementById('pData').value,
+        qtd,
+        pagas
+      });
+      e.target.reset();
+      document.getElementById('pPagas').value = 0;
+      document.getElementById('pPreview').textContent = '';
+      document.getElementById('formParc').classList.add('hidden');
+      saveState();
+      renderAll();
+      showToast('Parcelamento adicionado!');
+    });
+
+    document.getElementById('btnToggleAddLanc').addEventListener('click', () => {
+      const form = document.getElementById('formLanc');
+      form.classList.toggle('hidden');
+      if (!form.classList.contains('hidden') && !document.getElementById('lData').value) {
+        document.getElementById('lData').value = state.refMonth + '-05';
+      }
+    });
+    document.getElementById('btnCancelLanc').addEventListener('click', () => {
+      document.getElementById('formLanc').classList.add('hidden');
+    });
+    document.getElementById('formLanc').addEventListener('submit', e => {
+      e.preventDefault();
+      state.lancamentos.unshift({
+        id: 'l' + Date.now(),
+        data: document.getElementById('lData').value,
+        desc: document.getElementById('lDesc').value.trim(),
+        cat: document.getElementById('lCat').value,
+        tipo: document.getElementById('lTipo').value,
+        valor: Number(document.getElementById('lValor').value)
+      });
+      e.target.reset();
+      document.getElementById('formLanc').classList.add('hidden');
+      saveState();
+      renderAll();
+      showToast('Lançamento salvo!');
+    });
+
+    // Modais
+    document.getElementById('btnClearMode').addEventListener('click', () => {
+      document.getElementById('confirmModal').classList.remove('hidden');
+    });
+    document.getElementById('modalCancel').addEventListener('click', () => {
+      document.getElementById('confirmModal').classList.add('hidden');
+    });
+    document.getElementById('modalConfirm').addEventListener('click', () => {
+      state = { refMonth: state.refMonth, savingsGoal: 0, lancamentos: [], parcelamentos: [] };
+      saveState();
+      document.getElementById('confirmModal').classList.add('hidden');
+      renderAll();
+      showToast('Tudo limpo! Pronto para seus dados.');
+    });
+    document.getElementById('btnResetDemo').addEventListener('click', () => {
+      state = getDemoState();
+      saveState();
+      renderAll();
+      showToast('Exemplos restaurados.');
+    });
+
+    document.getElementById('btnHelp').addEventListener('click', () => {
+      document.getElementById('helpModal').classList.remove('hidden');
+    });
+    document.getElementById('helpClose').addEventListener('click', () => {
+      document.getElementById('helpModal').classList.add('hidden');
+    });
+
+    document.getElementById('btnBackup').addEventListener('click', () => {
+      document.getElementById('backupModal').classList.remove('hidden');
+    });
+    document.getElementById('backupClose').addEventListener('click', () => {
+      document.getElementById('backupModal').classList.add('hidden');
+    });
+
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `meu_dinheiro_livre_${state.refMonth}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup baixado!');
+    });
+
+    document.getElementById('inputImportJson').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && Array.isArray(parsed.lancamentos) && Array.isArray(parsed.parcelamentos)) {
+            state = parsed;
+            saveState();
+            renderAll();
+            document.getElementById('backupModal').classList.add('hidden');
+            showToast('Backup restaurado com sucesso!');
+          } else {
+            showToast('Arquivo de backup inválido.');
+          }
+        } catch (err) {
+          showToast('Não foi possível ler o arquivo.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
